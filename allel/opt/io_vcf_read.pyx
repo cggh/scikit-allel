@@ -1313,12 +1313,15 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
             Py_ssize_t alt_len = 0
             # is the variant a SNP?
             bint is_snp = context.ref_len == 1
+            bint leading_period = stream.c == PERIOD
 
-        # bail out early for missing value
-        if stream.c == PERIOD:
-            # treat period as missing value, regardless of what comes next
-            vcf_parse_missing(stream, context)
-            return 0
+        # A lone period is missing; a leading period can mark a single breakend.
+        if leading_period:
+            stream.advance()
+            if stream.c == TAB or stream.c == LF or stream.c == CR or stream.c == 0:
+                vcf_parse_missing(stream, context)
+                return 0
+            is_snp = False
 
         # bail out early for empty value
         if stream.c == TAB:
@@ -1329,6 +1332,10 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
         # initialise memory offset and index
         memory_offset = context.chunk_variant_index * self.itemsize * self.number
         memory_index = memory_offset
+        if leading_period and self.store_alt and self.number > 0 and self.itemsize > 0:
+            self.memory[memory_index] = PERIOD
+            chars_stored += 1
+            memory_index += 1
 
         while True:
 
@@ -1372,7 +1379,9 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
                 chars_stored = 0
 
             else:
-                if stream.c != PERIOD and stream.c != ASTERISK:
+                if stream.c == PERIOD:
+                    is_snp = False
+                elif stream.c != ASTERISK:
                     alt_len += 1
                 if self.store_alt and chars_stored < self.itemsize and alt_index < self.number:
                     # store value
@@ -1458,12 +1467,15 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
             Py_ssize_t alt_len = 0
             # is the variant a SNP?
             bint is_snp = context.ref_len == 1
+            bint leading_period = stream.c == PERIOD
 
-        # bail out early for missing value
-        if stream.c == PERIOD:
-            # treat period as missing value, regardless of what comes next
-            vcf_parse_missing(stream, context)
-            return 0
+        # A lone period is missing; a leading period can mark a single breakend.
+        if leading_period:
+            stream.advance()
+            if stream.c == TAB or stream.c == LF or stream.c == CR or stream.c == 0:
+                vcf_parse_missing(stream, context)
+                return 0
+            is_snp = False
 
         # bail out early for empty value
         if stream.c == TAB:
@@ -1473,6 +1485,8 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
 
         # setup temp
         CharVector_clear(&context.temp)
+        if leading_period and self.store_alt and self.number > 0:
+            CharVector_append(&context.temp, PERIOD)
 
         while True:
 
@@ -1529,7 +1543,9 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
                 alt_len = 0
 
             else:
-                if stream.c != PERIOD and stream.c != ASTERISK:
+                if stream.c == PERIOD:
+                    is_snp = False
+                elif stream.c != ASTERISK:
                     alt_len += 1
                 if self.store_alt and alt_index < self.number:
                     CharVector_append(&context.temp, stream.c)
