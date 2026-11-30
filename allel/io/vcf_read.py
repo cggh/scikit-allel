@@ -183,7 +183,8 @@ _doc_param_numbers = \
         'variants/AC': 5, 'calldata/HQ': 2}`` will mean that, for each variant, 5 values
         are stored for the 'variants/ALT' field, 5 values are stored for the
         'variants/AC' field, and for each sample, 2 values are stored for the
-        'calldata/HQ' field."""
+        'calldata/HQ' field. The 'variants/altlen' field uses the configured
+        'variants/ALT' width unless overridden explicitly."""
 
 _doc_param_alt_number = \
     """Assume this number of alternate alleles and set expected number of values
@@ -1491,6 +1492,7 @@ default_numbers = {
     'variants/ID': 1,
     'variants/REF': 1,
     'variants/ALT': 'A',
+    'variants/altlen': 'A',
     'variants/QUAL': 1,
     'variants/DP': 1,
     'variants/AN': 1,
@@ -1531,6 +1533,8 @@ def _normalize_numbers(numbers, fields, headers, alt_number):
     if numbers is None:
         numbers = dict()
     numbers = {_normalize_field_prefix(f, headers): n for f, n in numbers.items()}
+    if 'variants/ALT' in numbers:
+        numbers.setdefault('variants/altlen', numbers['variants/ALT'])
 
     # setup output
     normed_numbers = dict()
@@ -1548,7 +1552,7 @@ def _normalize_numbers(numbers, fields, headers, alt_number):
         elif group == 'variants':
 
             if name in COMPUTED_FIELDS:
-                # computed fields, special case (for altlen, number depends on ALT)
+                # the remaining computed fields always store one value
                 continue
 
             elif name.startswith('FILTER_'):

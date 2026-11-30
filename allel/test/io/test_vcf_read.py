@@ -1917,6 +1917,24 @@ def test_computed_fields():
                            a)
 
 
+@pytest.mark.parametrize('alt_dtype', ['object', 'S10'])
+def test_altlen_independent_of_requested_alt(alt_dtype):
+    input_data = (b'#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n'
+                  b'1\t1\t.\tAC\tGT,GAAA,G\t.\tPASS\t.\n')
+    for fields in ('*', ['altlen'], ['ALT', 'altlen']):
+        callset = read_vcf(io.BytesIO(input_data), fields=fields, alt_number=6,
+                           types={'ALT': alt_dtype})
+        assert_array_equal([[0, 2, -1, 0, 0, 0]], callset['variants/altlen'])
+
+    callset = read_vcf(io.BytesIO(input_data), fields=['altlen'], numbers={'ALT': 1})
+    assert_array_equal([0], callset['variants/altlen'])
+
+    callset = read_vcf(io.BytesIO(input_data), fields=['ALT', 'altlen'],
+                       types={'ALT': alt_dtype}, numbers={'ALT': 1, 'altlen': 2})
+    assert callset['variants/ALT'].shape == (1,)
+    assert_array_equal([[0, 2]], callset['variants/altlen'])
+
+
 def test_genotype_ac():
 
     input_data = (
