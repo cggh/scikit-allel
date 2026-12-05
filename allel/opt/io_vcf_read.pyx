@@ -607,6 +607,7 @@ cdef class VCFParser:
         store_is_snp = False
         t = types.get(ALT_FIELD, None)
         n = numbers.get(ALT_FIELD, 1)
+        altlen_number = numbers.get(ALTLEN_FIELD, 1)
         if ALT_FIELD in fields:
             store_alt = True
             fields.remove(ALT_FIELD)
@@ -624,11 +625,13 @@ cdef class VCFParser:
             if store_alt:
                 t = check_string_dtype(t)
             if t is not None and t.kind == 'S':
-                alt_parser = VCFAltStringParser(dtype=t, number=n, chunk_length=self.chunk_length,
+                alt_parser = VCFAltStringParser(dtype=t, number=n, altlen_number=altlen_number,
+                                                chunk_length=self.chunk_length,
                                                 store_alt=store_alt, store_numalt=store_numalt,
                                                 store_altlen=store_altlen, store_is_snp=store_is_snp)
             else:
-                alt_parser = VCFAltObjectParser(number=n, chunk_length=self.chunk_length, store_alt=store_alt,
+                alt_parser = VCFAltObjectParser(number=n, altlen_number=altlen_number,
+                                                chunk_length=self.chunk_length, store_alt=store_alt,
                                                 store_numalt=store_numalt,
                                                 store_altlen=store_altlen, store_is_snp=store_is_snp)
         else:
@@ -1288,10 +1291,11 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
         bint store_alt
         bint store_numalt
         bint store_altlen
+        Py_ssize_t altlen_number
         bint store_is_snp
 
-    def __init__(self, dtype, number, chunk_length, store_alt, store_numalt, store_altlen,
-                 store_is_snp):
+    def __init__(self, dtype, number, altlen_number, chunk_length, store_alt, store_numalt,
+                 store_altlen, store_is_snp):
         if store_alt:
             dtype = check_string_dtype(dtype)
         super(VCFAltStringParser, self).__init__(key=b'ALT', dtype=dtype, number=number,
@@ -1299,6 +1303,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
         self.store_alt = store_alt
         self.store_numalt = store_numalt
         self.store_altlen = store_altlen
+        self.altlen_number = altlen_number
         self.store_is_snp = store_is_snp
 
     cdef int parse(self, InputStreamBase stream, VCFContext context) except -1:  # nogil
@@ -1334,7 +1339,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
 
             if stream.c == 0:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 context.state = VCFState.EOF
@@ -1342,7 +1347,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
 
             elif stream.c == LF or stream.c == CR:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 context.state = VCFState.EOL
@@ -1350,7 +1355,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
 
             if stream.c == TAB:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 stream.advance()
@@ -1359,7 +1364,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
 
             elif stream.c == COMMA:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 # advance value index
@@ -1399,7 +1404,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
             self.numalt_values = np.zeros(self.chunk_length, dtype='int32')
             self.numalt_memory = self.numalt_values
         if self.store_altlen:
-            self.altlen_values = np.zeros(shape, dtype='int32')
+            self.altlen_values = np.zeros((self.chunk_length, self.altlen_number), dtype='int32')
             self.altlen_memory = self.altlen_values
         if self.store_is_snp:
             self.is_snp_values = np.zeros(self.chunk_length, dtype=bool)
@@ -1419,7 +1424,7 @@ cdef class VCFAltStringParser(VCFFieldParserBase):
         if self.store_altlen:
             field = ALTLEN_FIELD
             values = self.altlen_values
-            if self.values.ndim > 1 and self.number == 1:
+            if self.altlen_number == 1:
                 values = values.squeeze(axis=1)
             chunk[field] = values[:limit]
         if self.store_is_snp:
@@ -1440,14 +1445,17 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
         bint store_alt
         bint store_numalt
         bint store_altlen
+        Py_ssize_t altlen_number
         bint store_is_snp
 
-    def __init__(self, number, chunk_length, store_alt, store_numalt, store_altlen, store_is_snp):
+    def __init__(self, number, altlen_number, chunk_length, store_alt, store_numalt,
+                 store_altlen, store_is_snp):
         super(VCFAltObjectParser, self).__init__(key=b'ALT', dtype=np.dtype('object'), number=number,
                                                  chunk_length=chunk_length)
         self.store_alt = store_alt
         self.store_numalt = store_numalt
         self.store_altlen = store_altlen
+        self.altlen_number = altlen_number
         self.store_is_snp = store_is_snp
 
     cdef int parse(self, InputStreamBase stream, VCFContext context) except -1:  # nogil
@@ -1478,7 +1486,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
 
             if stream.c == 0:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 if self.store_alt and alt_index < self.number and context.temp.size > 0:
@@ -1490,7 +1498,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
 
             elif stream.c == LF or stream.c == CR:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 if self.store_alt and alt_index < self.number and context.temp.size > 0:
@@ -1502,7 +1510,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
 
             if stream.c == TAB:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 if self.store_alt and alt_index < self.number and context.temp.size > 0:
@@ -1515,7 +1523,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
 
             elif stream.c == COMMA:
                 is_snp = is_snp and alt_len == 1
-                if self.store_altlen and alt_index < self.number:
+                if self.store_altlen and alt_index < self.altlen_number:
                     self.altlen_memory[context.chunk_variant_index, alt_index] = \
                         alt_len - context.ref_len
                 if self.store_alt and alt_index < self.number:
@@ -1551,7 +1559,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
             self.numalt_values = np.zeros(self.chunk_length, dtype='int32')
             self.numalt_memory = self.numalt_values
         if self.store_altlen:
-            self.altlen_values = np.zeros(shape, dtype='int32')
+            self.altlen_values = np.zeros((self.chunk_length, self.altlen_number), dtype='int32')
             self.altlen_memory = self.altlen_values
         if self.store_is_snp:
             self.is_snp_values = np.zeros(self.chunk_length, dtype=bool)
@@ -1571,7 +1579,7 @@ cdef class VCFAltObjectParser(VCFFieldParserBase):
         if self.store_altlen:
             field = ALTLEN_FIELD
             values = self.altlen_values
-            if self.values.ndim > 1 and self.number == 1:
+            if self.altlen_number == 1:
                 values = values.squeeze(axis=1)
             chunk[field] = values[:limit]
         if self.store_is_snp:
