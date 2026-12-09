@@ -1263,6 +1263,30 @@ def test_alt_number():
     assert (9, 5) == a.shape
 
 
+@pytest.mark.parametrize('alt_dtype', ['object', 'S10'])
+def test_single_breakend_alt_is_not_missing(alt_dtype):
+    input_data = (b'#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n'
+                  b'1\t1\t.\tA\t.\t.\tPASS\t.\n'
+                  b'1\t2\t.\tA\t.AC\t.\tPASS\t.\n'
+                  b'1\t3\t.\tA\tAC.\t.\tPASS\t.\n'
+                  b'1\t4\t.\tA\tG\t.\tPASS\t.\n'
+                  b'1\t5\t.\tA\t.G,GC.\t.\tPASS\t.\n'
+                  b'1\t6\t.\tA\tG.\t.\tPASS\t.\n')
+    options = dict(fields=['ALT', 'numalt', 'altlen', 'is_snp'],
+                   types={'ALT': alt_dtype}, alt_number=2, buffer_size=1)
+    expected = np.array([['', ''], ['.AC', ''], ['AC.', ''], ['G', ''], ['.G', 'GC.'], ['G.', '']])
+
+    callset = read_vcf(io.BytesIO(input_data), **options)
+    assert_array_equal(expected.astype(alt_dtype), callset['variants/ALT'])
+    assert_array_equal([0, 1, 1, 1, 2, 1], callset['variants/numalt'])
+    assert_array_equal([[0, 0], [1, 0], [1, 0], [0, 0], [0, 1], [0, 0]], callset['variants/altlen'])
+    assert_array_equal([False, False, False, True, False, False], callset['variants/is_snp'])
+
+    frame = vcf_to_dataframe(io.BytesIO(input_data), **options)[['ALT_1', 'ALT_2']]
+    assert_array_equal(expected == '', frame.isna().to_numpy())
+    assert_array_equal(expected, frame.fillna('').to_numpy())
+
+
 def test_read_region():
 
     for vcf_path in (fixture_path('sample.vcf.gz'),
