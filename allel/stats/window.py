@@ -65,7 +65,7 @@ def moving_std(values, size, start=0, stop=None, step=None):
 
 
 def moving_midpoint(values, size, start=0, stop=None, step=None):
-    return moving_statistic(values, statistic=lambda v: (v[0] + v[-1])/2,
+    return moving_statistic(values, statistic=lambda v: v[0] / 2 + v[-1] / 2,
                             size=size, start=start, stop=stop, step=step)
 
 
