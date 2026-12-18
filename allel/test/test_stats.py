@@ -125,6 +125,11 @@ class TestWindowUtilities(unittest.TestCase):
         actual = f(values, statistic=np.sum, size=2, step=1)
         aeq(expect, actual)
 
+    def test_moving_midpoint_large_positions(self):
+        pos = np.array([1500000000, 1500000001, 1500000003], dtype='i4')
+        actual = allel.moving_midpoint(pos, size=2, step=1)
+        aeq([1500000000.5, 1500000002], actual)
+
     def test_windowed_statistic(self):
         f = allel.windowed_statistic
         pos = [1, 12, 15, 27]
