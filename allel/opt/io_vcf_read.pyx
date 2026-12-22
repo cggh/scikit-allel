@@ -644,7 +644,7 @@ cdef class VCFParser:
                 t = types[QUAL_FIELD]
                 if t != np.dtype('float32'):
                     warnings.warn('only float32 supported for QUAL field, ignoring requested type: %r' % t)
-            fill = fills.get(QUAL_FIELD, -1)
+            fill = fills.get(QUAL_FIELD, NAN)
             qual_parser = VCFQualParser(chunk_length=self.chunk_length, fill=fill)
             fields.remove(QUAL_FIELD)
         else:
@@ -1609,7 +1609,7 @@ cdef class VCFQualParser(VCFFieldParserBase):
     cdef int malloc_chunk(self) except -1:
         self.values = np.empty(self.chunk_length, dtype='float32')
         self.memory = self.values
-        self.memory[:] = NAN
+        self.memory[:] = self.fill
 
 
 cdef class VCFFilterParser(VCFFieldParserBase):

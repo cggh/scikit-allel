@@ -799,6 +799,18 @@ def test_truncation_alt():
                 assert 'G' == a[1]
 
 
+def test_qual_fill():
+    input_data = (b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\n"
+                  b"1\t1\t.\tA\tC\t.\n"
+                  b"1\t2\t.\tA\tC\tNaN\n")
+    custom = read_vcf(io.BytesIO(input_data), fields='QUAL',
+                      fills={'variants/QUAL': -2})['variants/QUAL']
+    assert -2 == custom[0]
+    assert np.isnan(custom[1])
+    default = read_vcf(io.BytesIO(input_data), fields='QUAL')['variants/QUAL']
+    assert np.isnan(default[0])
+
+
 def test_truncation_qual():
 
     input_data = (b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\n"
