@@ -110,16 +110,14 @@ def position_windows(pos, size, start, stop, step):
         step = size
 
     windows = []
-    for window_start in range(start, stop, step):
+    for window_start in range(start, int(stop) + 1, step):
 
-        # determine window stop
-        window_stop = window_start + size
+        # Both endpoints of a position window are inclusive.
+        window_stop = window_start + size - 1
         if window_stop >= stop:
             # last window
             window_stop = stop
             last = True
-        else:
-            window_stop -= 1
 
         windows.append([window_start, window_stop])
 
