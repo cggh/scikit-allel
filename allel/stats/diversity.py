@@ -83,12 +83,12 @@ def mean_pairwise_difference(ac, an=None, fill=np.nan):
 
     # total number of pairwise comparisons for each variant:
     # (an choose 2)
-    n_pairs = an * (an - 1) / 2
+    n_pairs = np.multiply(an, an - 1, dtype=np.float64) / 2
 
     # number of pairwise comparisons where there is no difference:
     # sum of (ac choose 2) for each allele (i.e., number of ways to
     # choose the same allele twice)
-    n_same = np.sum(ac * (ac - 1) / 2, axis=1)
+    n_same = np.sum(np.multiply(ac, ac - 1, dtype=np.float64), axis=1) / 2
 
     # number of pairwise differences
     n_diff = n_pairs - n_same
@@ -182,12 +182,12 @@ def mean_pairwise_difference_between(ac1, ac2, an1=None, an2=None,
         check_dim0_aligned(ac2, an2)
 
     # total number of pairwise comparisons for each variant
-    n_pairs = an1 * an2
+    n_pairs = np.multiply(an1, an2, dtype=np.float64)
 
     # number of pairwise comparisons where there is no difference:
     # sum of (ac1 * ac2) for each allele (i.e., number of ways to
     # choose the same allele twice)
-    n_same = np.sum(ac1 * ac2, axis=1)
+    n_same = np.sum(np.multiply(ac1, ac2, dtype=np.float64), axis=1)
 
     # number of pairwise differences
     n_diff = n_pairs - n_same
