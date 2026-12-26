@@ -401,6 +401,7 @@ def per_base(x, windows, is_accessible=None, fill=np.nan):
 
     """
 
+    x = np.asarray(x)
     # calculate window sizes
     if is_accessible is None:
         # N.B., window stops are included
