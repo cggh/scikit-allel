@@ -76,6 +76,10 @@ def index_windows(values, size, start, stop, step):
     """
 
     # determine step
+    if size <= 0:
+        raise ValueError("window size must be positive")
+    if step is not None and step <= 0:
+        raise ValueError("window step must be positive")
     if stop is None:
         stop = len(values)
     if step is None:
