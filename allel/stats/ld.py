@@ -215,11 +215,15 @@ def windowed_r_squared(pos, gn, size=None, start=None, stop=None, step=None,
         fill = [fill for _ in percentile]
 
         def statistic(gnw):
+            if len(gnw) < 2:
+                return fill
             r_squared = rogers_huff_r(gnw) ** 2
             return [np.percentile(r_squared, p) for p in percentile]
 
     else:
         def statistic(gnw):
+            if len(gnw) < 2:
+                return fill
             r_squared = rogers_huff_r(gnw) ** 2
             return np.percentile(r_squared, percentile)
 
