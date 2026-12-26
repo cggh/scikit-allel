@@ -36,17 +36,17 @@ def jackknife(values, statistic):
     if isinstance(values, tuple):
         # multiple input arrays
         n = len(values[0])
-        masked_values = [np.ma.asarray(v) for v in values]
+        masked_values = [np.ma.array(v, copy=True) for v in values]
         for m in masked_values:
             assert m.ndim == 1, 'only 1D arrays supported'
             assert m.shape[0] == n, 'input arrays not of equal length'
-            m.mask = np.zeros(m.shape, dtype=bool)
+            m.mask = np.ma.getmaskarray(m).copy()
 
     else:
         n = len(values)
-        masked_values = np.ma.asarray(values)
+        masked_values = np.ma.array(values, copy=True)
         assert masked_values.ndim == 1, 'only 1D arrays supported'
-        masked_values.mask = np.zeros(masked_values.shape, dtype=bool)
+        masked_values.mask = np.ma.getmaskarray(masked_values).copy()
 
     # values of the statistic calculated in each jackknife iteration
     vj = list()
@@ -55,16 +55,18 @@ def jackknife(values, statistic):
 
         if isinstance(values, tuple):
             # multiple input arrays
+            previous = [m.mask[i] for m in masked_values]
             for m in masked_values:
                 m.mask[i] = True
             x = statistic(*masked_values)
-            for m in masked_values:
-                m.mask[i] = False
+            for m, masked in zip(masked_values, previous):
+                m.mask[i] = masked
 
         else:
+            masked = masked_values.mask[i]
             masked_values.mask[i] = True
             x = statistic(masked_values)
-            masked_values.mask[i] = False
+            masked_values.mask[i] = masked
 
         vj.append(x)
 
