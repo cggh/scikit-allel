@@ -35,7 +35,7 @@ def h_hat(ac):
     an = ac.sum(axis=1)
 
     # compute estimator
-    x = (ac[:, 0] * ac[:, 1]) / (an * (an - 1))
+    x = np.multiply(ac[:, 0], ac[:, 1], dtype=np.float64) / (an * (an - 1))
 
     return x
 
